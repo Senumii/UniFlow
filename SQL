@@ -1,0 +1,929 @@
+-- =============================================
+-- UNIFLOW ACADEMIC MANAGEMENT SYSTEM
+-- Complete Database Schema
+-- =============================================
+
+-- Create Database
+CREATE DATABASE IF NOT EXISTS uniflow_db;
+USE uniflow_db;
+
+-- =============================================
+-- 1. USERS TABLE (Base table for all users)
+-- =============================================
+CREATE TABLE users (
+    user_id INT PRIMARY KEY AUTO_INCREMENT,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    role ENUM('student', 'lecturer', 'staff', 'admin') NOT NULL,
+    phone VARCHAR(20),
+    address TEXT,
+    profile_picture VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    last_login TIMESTAMP NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    INDEX idx_role (role),
+    INDEX idx_email (email)
+);
+
+-- =============================================
+-- 2. STUDENTS TABLE (Extended user info for students)
+-- =============================================
+CREATE TABLE students (
+    student_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT UNIQUE NOT NULL,
+    student_number VARCHAR(20) UNIQUE NOT NULL,
+    enrollment_date DATE NOT NULL,
+    program VARCHAR(100),
+    current_year INT,
+    semester INT,
+    date_of_birth DATE,
+    gender ENUM('M', 'F', 'Other'),
+    nationality VARCHAR(50),
+    emergency_contact_name VARCHAR(100),
+    emergency_contact_phone VARCHAR(20),
+    status ENUM('active', 'graduated', 'suspended', 'withdrawn') DEFAULT 'active',
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    INDEX idx_student_number (student_number),
+    INDEX idx_program (program)
+);
+
+-- =============================================
+-- 3. LECTURERS TABLE (Extended user info for lecturers)
+-- =============================================
+CREATE TABLE lecturers (
+    lecturer_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT UNIQUE NOT NULL,
+    staff_number VARCHAR(20) UNIQUE NOT NULL,
+    hire_date DATE NOT NULL,
+    department VARCHAR(100),
+    qualification VARCHAR(200),
+    specialization VARCHAR(200),
+    office_location VARCHAR(50),
+    office_hours TEXT,
+    status ENUM('active', 'on_leave', 'resigned') DEFAULT 'active',
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    INDEX idx_department (department)
+);
+
+-- =============================================
+-- 4. STAFF TABLE (Administrative staff)
+-- =============================================
+CREATE TABLE staff (
+    staff_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT UNIQUE NOT NULL,
+    staff_number VARCHAR(20) UNIQUE NOT NULL,
+    hire_date DATE NOT NULL,
+    department VARCHAR(100),
+    position VARCHAR(100),
+    office_location VARCHAR(50),
+    responsibilities TEXT,
+    status ENUM('active', 'on_leave', 'resigned') DEFAULT 'active',
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+-- =============================================
+-- 5. ADMINS TABLE (System administrators)
+-- =============================================
+CREATE TABLE admins (
+    admin_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT UNIQUE NOT NULL,
+    staff_number VARCHAR(20) UNIQUE NOT NULL,
+    access_level ENUM('super', 'regular', 'readonly') DEFAULT 'regular',
+    last_access TIMESTAMP NULL,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+-- =============================================
+-- 6. ROOMS TABLE
+-- =============================================
+CREATE TABLE rooms (
+    room_id INT PRIMARY KEY AUTO_INCREMENT,
+    room_number VARCHAR(20) UNIQUE NOT NULL,
+    building VARCHAR(100) NOT NULL,
+    floor INT,
+    capacity INT NOT NULL,
+    facilities TEXT, -- JSON array of facilities
+    room_type ENUM('lecture', 'lab', 'seminar', 'office') DEFAULT 'lecture',
+    has_projector BOOLEAN DEFAULT FALSE,
+    has_whiteboard BOOLEAN DEFAULT TRUE,
+    has_ac BOOLEAN DEFAULT TRUE,
+    status ENUM('available', 'maintenance', 'closed') DEFAULT 'available',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_building (building),
+    INDEX idx_status (status)
+);
+
+-- =============================================
+-- 7. COURSES TABLE
+-- =============================================
+CREATE TABLE courses (
+    course_id INT PRIMARY KEY AUTO_INCREMENT,
+    course_code VARCHAR(20) UNIQUE NOT NULL,
+    course_name VARCHAR(200) NOT NULL,
+    credits INT NOT NULL,
+    department VARCHAR(100),
+    semester INT,
+    academic_year VARCHAR(20),
+    description TEXT,
+    syllabus TEXT,
+    prerequisites TEXT, -- JSON array of course codes
+    max_students INT,
+    room_id INT,
+    status ENUM('active', 'archived', 'cancelled') DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (room_id) REFERENCES rooms(room_id) ON DELETE SET NULL,
+    INDEX idx_course_code (course_code),
+    INDEX idx_department (department)
+);
+
+-- =============================================
+-- 8. COURSE_LECTURER TABLE (Many-to-many relationship)
+-- =============================================
+CREATE TABLE course_lecturer (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    course_id INT NOT NULL,
+    lecturer_id INT NOT NULL,
+    is_primary BOOLEAN DEFAULT FALSE,
+    assigned_date DATE NOT NULL,
+    UNIQUE KEY unique_course_lecturer (course_id, lecturer_id),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+    FOREIGN KEY (lecturer_id) REFERENCES lecturers(lecturer_id) ON DELETE CASCADE
+);
+
+-- =============================================
+-- 9. LECTURER_AVAILABILITY TABLE
+-- =============================================
+CREATE TABLE lecturer_availability (
+    availability_id INT PRIMARY KEY AUTO_INCREMENT,
+    lecturer_id INT NOT NULL,
+    day_of_week ENUM('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday') NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    semester VARCHAR(20) NOT NULL,
+    academic_year VARCHAR(20) NOT NULL,
+    is_available BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (lecturer_id) REFERENCES lecturers(lecturer_id) ON DELETE CASCADE,
+    INDEX idx_lecturer_schedule (lecturer_id, day_of_week)
+);
+
+-- =============================================
+-- 10. ENROLLMENTS TABLE
+-- =============================================
+CREATE TABLE enrollments (
+    enrollment_id INT PRIMARY KEY AUTO_INCREMENT,
+    student_id INT NOT NULL,
+    course_id INT NOT NULL,
+    semester VARCHAR(20) NOT NULL,
+    academic_year VARCHAR(20) NOT NULL,
+    enrollment_date DATE NOT NULL,
+    status ENUM('enrolled', 'dropped', 'completed', 'failed') DEFAULT 'enrolled',
+    grade VARCHAR(5),
+    marks DECIMAL(5,2),
+    grade_points DECIMAL(3,2),
+    attendance_percentage DECIMAL(5,2),
+    completed_date DATE,
+    UNIQUE KEY unique_enrollment (student_id, course_id, semester, academic_year),
+    FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE,
+    FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+    INDEX idx_student_semester (student_id, semester),
+    INDEX idx_course_status (course_id, status)
+);
+
+-- =============================================
+-- 11. TIMETABLE TABLE
+-- =============================================
+CREATE TABLE timetable (
+    schedule_id INT PRIMARY KEY AUTO_INCREMENT,
+    course_id INT NOT NULL,
+    room_id INT NOT NULL,
+    day_of_week ENUM('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday') NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    semester VARCHAR(20) NOT NULL,
+    academic_year VARCHAR(20) NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_by INT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+    FOREIGN KEY (room_id) REFERENCES rooms(room_id) ON DELETE CASCADE,
+    FOREIGN KEY (created_by) REFERENCES users(user_id),
+    UNIQUE KEY unique_schedule (course_id, day_of_week, start_time, semester),
+    INDEX idx_room_schedule (room_id, day_of_week, start_time),
+    INDEX idx_lecturer_schedule (day_of_week, start_time)
+);
+
+-- =============================================
+-- 12. PAYMENTS TABLE
+-- =============================================
+CREATE TABLE payments (
+    payment_id INT PRIMARY KEY AUTO_INCREMENT,
+    student_id INT NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    payment_date DATE NOT NULL,
+    due_date DATE NOT NULL,
+    status ENUM('paid', 'pending', 'overdue', 'refunded') DEFAULT 'pending',
+    payment_method ENUM('cash', 'card', 'bank_transfer', 'online') NOT NULL,
+    transaction_id VARCHAR(100) UNIQUE,
+    receipt_url VARCHAR(255),
+    semester VARCHAR(20),
+    academic_year VARCHAR(20),
+    description TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE,
+    INDEX idx_student_payment (student_id, status),
+    INDEX idx_due_date (due_date)
+);
+
+-- =============================================
+-- 13. REQUEST_KEYWORDS TABLE
+-- =============================================
+CREATE TABLE request_keywords (
+    keyword_id INT PRIMARY KEY AUTO_INCREMENT,
+    keyword_name VARCHAR(50) UNIQUE NOT NULL,
+    priority_level ENUM('urgent', 'medium', 'non-urgent') NOT NULL,
+    description TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_priority (priority_level)
+);
+
+-- =============================================
+-- 14. REQUESTS TABLE (Student academic requests)
+-- =============================================
+CREATE TABLE requests (
+    request_id INT PRIMARY KEY AUTO_INCREMENT,
+    student_id INT NOT NULL,
+    request_type ENUM('timetable', 'subject', 'result_recheck', 'complaint', 'attendance', 'other') NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    description TEXT NOT NULL,
+    priority ENUM('urgent', 'medium', 'non-urgent') DEFAULT 'medium',
+    status ENUM('pending', 'in_progress', 'completed', 'rejected') DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    resolved_at TIMESTAMP NULL,
+    assigned_to INT,
+    staff_notes TEXT,
+    FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE,
+    FOREIGN KEY (assigned_to) REFERENCES staff(staff_id) ON DELETE SET NULL,
+    INDEX idx_priority_status (priority, status),
+    INDEX idx_created (created_at)
+);
+
+-- =============================================
+-- 15. REQUEST_KEYWORD_MAPPING TABLE
+-- =============================================
+CREATE TABLE request_keyword_mapping (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    request_id INT NOT NULL,
+    keyword_id INT NOT NULL,
+    UNIQUE KEY unique_request_keyword (request_id, keyword_id),
+    FOREIGN KEY (request_id) REFERENCES requests(request_id) ON DELETE CASCADE,
+    FOREIGN KEY (keyword_id) REFERENCES request_keywords(keyword_id) ON DELETE CASCADE
+);
+
+-- =============================================
+-- 16. REQUEST_LOGS TABLE (Audit trail)
+-- =============================================
+CREATE TABLE request_logs (
+    log_id INT PRIMARY KEY AUTO_INCREMENT,
+    request_id INT NOT NULL,
+    changed_by INT NOT NULL,
+    old_status VARCHAR(50),
+    new_status VARCHAR(50),
+    old_priority VARCHAR(50),
+    new_priority VARCHAR(50),
+    comments TEXT,
+    change_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (request_id) REFERENCES requests(request_id) ON DELETE CASCADE,
+    FOREIGN KEY (changed_by) REFERENCES users(user_id),
+    INDEX idx_request_logs (request_id, change_date)
+);
+
+-- =============================================
+-- 17. NOTIFICATIONS TABLE
+-- =============================================
+CREATE TABLE notifications (
+    notification_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    message TEXT NOT NULL,
+    type ENUM('info', 'success', 'warning', 'error') DEFAULT 'info',
+    is_read BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    link VARCHAR(255),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    INDEX idx_user_notifications (user_id, is_read, created_at)
+);
+
+-- =============================================
+-- 18. SYSTEM_LOGS TABLE
+-- =============================================
+CREATE TABLE system_logs (
+    log_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT,
+    action VARCHAR(100) NOT NULL,
+    table_name VARCHAR(50),
+    record_id INT,
+    old_data JSON,
+    new_data JSON,
+    ip_address VARCHAR(45),
+    user_agent TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL,
+    INDEX idx_user_action (user_id, action),
+    INDEX idx_created (created_at)
+);
+
+-- =============================================
+-- 19. ACADEMIC_SESSIONS TABLE
+-- =============================================
+CREATE TABLE academic_sessions (
+    session_id INT PRIMARY KEY AUTO_INCREMENT,
+    session_name VARCHAR(50) NOT NULL,
+    academic_year VARCHAR(20) NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    is_current BOOLEAN DEFAULT FALSE,
+    registration_start DATE,
+    registration_end DATE,
+    exam_start DATE,
+    exam_end DATE,
+    UNIQUE KEY unique_session (session_name, academic_year)
+);
+
+-- =============================================
+-- 20. ATTENDANCE TABLE
+-- =============================================
+CREATE TABLE attendance (
+    attendance_id INT PRIMARY KEY AUTO_INCREMENT,
+    student_id INT NOT NULL,
+    course_id INT NOT NULL,
+    schedule_id INT NOT NULL,
+    date DATE NOT NULL,
+    status ENUM('present', 'absent', 'late', 'excused') NOT NULL,
+    marked_by INT,
+    marked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    remarks TEXT,
+    FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE,
+    FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+    FOREIGN KEY (schedule_id) REFERENCES timetable(schedule_id) ON DELETE CASCADE,
+    FOREIGN KEY (marked_by) REFERENCES users(user_id),
+    UNIQUE KEY unique_attendance (student_id, course_id, date),
+    INDEX idx_date_course (date, course_id)
+);
+
+-- =============================================
+-- CREATE TRIGGERS FOR AUTOMATED PROCESSES
+-- =============================================
+
+-- Trigger 1: Auto-update request priority based on keywords
+DELIMITER $$
+CREATE TRIGGER update_request_priority
+AFTER INSERT ON request_keyword_mapping
+FOR EACH ROW
+BEGIN
+    DECLARE max_priority ENUM('urgent', 'medium', 'non-urgent');
+    
+    SELECT MAX(priority_level) INTO max_priority
+    FROM request_keywords rk
+    JOIN request_keyword_mapping rkm ON rk.keyword_id = rkm.keyword_id
+    WHERE rkm.request_id = NEW.request_id;
+    
+    UPDATE requests 
+    SET priority = max_priority,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE request_id = NEW.request_id;
+END$$
+DELIMITER ;
+
+-- Trigger 2: Log request status changes
+DELIMITER $$
+CREATE TRIGGER log_request_changes
+AFTER UPDATE ON requests
+FOR EACH ROW
+BEGIN
+    IF OLD.status != NEW.status OR OLD.priority != NEW.priority THEN
+        INSERT INTO request_logs 
+            (request_id, changed_by, old_status, new_status, old_priority, new_priority, change_date)
+        VALUES 
+            (NEW.request_id, 
+             IFNULL(@current_user_id, 1), 
+             OLD.status, 
+             NEW.status, 
+             OLD.priority, 
+             NEW.priority, 
+             CURRENT_TIMESTAMP);
+    END IF;
+END$$
+DELIMITER ;
+
+-- Trigger 3: Auto-create notification for urgent requests
+DELIMITER $$
+CREATE TRIGGER notify_urgent_request
+AFTER INSERT ON requests
+FOR EACH ROW
+BEGIN
+    IF NEW.priority = 'urgent' THEN
+        -- Notify all staff members
+        INSERT INTO notifications (user_id, title, message, type, link)
+        SELECT u.user_id, 
+               'Urgent Request Submitted',
+               CONCAT('New urgent request from student ID: ', NEW.student_id),
+               'warning',
+               CONCAT('/requests/', NEW.request_id)
+        FROM users u
+        WHERE u.role IN ('staff', 'admin') AND u.is_active = 1;
+    END IF;
+END$$
+DELIMITER ;
+
+-- =============================================
+-- CREATE VIEWS FOR COMMON QUERIES
+-- =============================================
+
+-- View 1: Student Academic Summary
+CREATE VIEW student_academic_summary AS
+SELECT 
+    s.student_id,
+    s.student_number,
+    u.first_name,
+    u.last_name,
+    s.program,
+    s.current_year,
+    COUNT(DISTINCT e.course_id) as enrolled_courses,
+    AVG(e.grade_points) as gpa,
+    SUM(CASE WHEN e.status = 'completed' THEN 1 ELSE 0 END) as completed_courses,
+    p.status as payment_status,
+    p.amount as last_payment
+FROM students s
+JOIN users u ON s.user_id = u.user_id
+LEFT JOIN enrollments e ON s.student_id = e.student_id
+LEFT JOIN (
+    SELECT student_id, status, amount
+    FROM payments
+    WHERE (student_id, payment_date) IN (
+        SELECT student_id, MAX(payment_date)
+        FROM payments
+        GROUP BY student_id
+    )
+) p ON s.student_id = p.student_id
+GROUP BY s.student_id;
+
+-- View 2: Timetable with Details
+CREATE VIEW timetable_details AS
+SELECT 
+    t.schedule_id,
+    t.day_of_week,
+    t.start_time,
+    t.end_time,
+    c.course_code,
+    c.course_name,
+    c.credits,
+    CONCAT(u.first_name, ' ', u.last_name) as lecturer_name,
+    r.room_number,
+    r.building,
+    t.semester,
+    t.academic_year
+FROM timetable t
+JOIN courses c ON t.course_id = c.course_id
+JOIN course_lecturer cl ON c.course_id = cl.course_id AND cl.is_primary = 1
+JOIN lecturers l ON cl.lecturer_id = l.lecturer_id
+JOIN users u ON l.user_id = u.user_id
+JOIN rooms r ON t.room_id = r.room_id
+WHERE t.is_active = 1;
+
+-- View 3: Request Prioritization Queue
+CREATE VIEW request_priority_queue AS
+SELECT 
+    r.request_id,
+    r.title,
+    r.description,
+    r.priority,
+    r.status,
+    r.created_at,
+    CONCAT(u.first_name, ' ', u.last_name) as student_name,
+    s.student_number,
+    GROUP_CONCAT(rk.keyword_name) as keywords,
+    TIMESTAMPDIFF(HOUR, r.created_at, NOW()) as hours_pending
+FROM requests r
+JOIN students s ON r.student_id = s.student_id
+JOIN users u ON s.user_id = u.user_id
+LEFT JOIN request_keyword_mapping rkm ON r.request_id = rkm.request_id
+LEFT JOIN request_keywords rk ON rkm.keyword_id = rk.keyword_id
+WHERE r.status != 'completed'
+GROUP BY r.request_id
+ORDER BY 
+    FIELD(r.priority, 'urgent', 'medium', 'non-urgent'),
+    r.created_at ASC;
+
+-- View 4: Room Utilization Report
+CREATE VIEW room_utilization AS
+SELECT 
+    r.room_id,
+    r.room_number,
+    r.building,
+    r.capacity,
+    COUNT(DISTINCT t.schedule_id) as weekly_classes,
+    COUNT(DISTINCT t.course_id) as courses_assigned,
+    AVG(TIMESTAMPDIFF(HOUR, t.start_time, t.end_time)) as avg_class_duration
+FROM rooms r
+LEFT JOIN timetable t ON r.room_id = t.room_id AND t.is_active = 1
+GROUP BY r.room_id;
+
+-- =============================================
+-- CREATE STORED PROCEDURES
+-- =============================================
+
+-- Procedure 1: Generate Clash-Free Timetable
+DELIMITER $$
+CREATE PROCEDURE GenerateTimetable(
+    IN p_semester VARCHAR(20),
+    IN p_academic_year VARCHAR(20)
+)
+BEGIN
+    DECLARE done INT DEFAULT FALSE;
+    DECLARE v_course_id INT;
+    DECLARE v_lecturer_id INT;
+    DECLARE v_preferred_day VARCHAR(10);
+    DECLARE v_preferred_time TIME;
+    DECLARE v_room_id INT;
+    
+    -- Temporary table to store potential schedules
+    CREATE TEMPORARY TABLE temp_schedule (
+        course_id INT,
+        lecturer_id INT,
+        day_of_week VARCHAR(10),
+        start_time TIME,
+        end_time TIME,
+        room_id INT,
+        clash_score INT DEFAULT 0
+    );
+    
+    -- Cursor for courses without timetable
+    DECLARE cur_courses CURSOR FOR
+        SELECT c.course_id, cl.lecturer_id
+        FROM courses c
+        LEFT JOIN course_lecturer cl ON c.course_id = cl.course_id AND cl.is_primary = 1
+        WHERE c.course_id NOT IN (
+            SELECT DISTINCT course_id 
+            FROM timetable 
+            WHERE semester = p_semester 
+            AND academic_year = p_academic_year
+        );
+    
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;
+    
+    OPEN cur_courses;
+    
+    read_loop: LOOP
+        FETCH cur_courses INTO v_course_id, v_lecturer_id;
+        IF done THEN
+            LEAVE read_loop;
+        END IF;
+        
+        -- Find available time slot based on lecturer availability
+        INSERT INTO temp_schedule (course_id, lecturer_id, day_of_week, start_time, end_time, room_id)
+        SELECT 
+            v_course_id,
+            v_lecturer_id,
+            la.day_of_week,
+            la.start_time,
+            la.end_time,
+            r.room_id
+        FROM lecturer_availability la
+        CROSS JOIN rooms r
+        WHERE la.lecturer_id = v_lecturer_id
+        AND la.semester = p_semester
+        AND la.academic_year = p_academic_year
+        AND r.status = 'available'
+        AND NOT EXISTS (
+            SELECT 1 FROM timetable t
+            WHERE t.day_of_week = la.day_of_week
+            AND t.start_time < la.end_time
+            AND t.end_time > la.start_time
+            AND (t.room_id = r.room_id OR t.course_id IN (
+                SELECT course_id FROM course_lecturer WHERE lecturer_id = v_lecturer_id
+            ))
+        )
+        LIMIT 1;
+        
+    END LOOP;
+    
+    -- Insert non-clashing schedules into timetable
+    INSERT INTO timetable (course_id, room_id, day_of_week, start_time, end_time, semester, academic_year)
+    SELECT course_id, room_id, day_of_week, start_time, end_time, p_semester, p_academic_year
+    FROM temp_schedule
+    WHERE clash_score = 0;
+    
+    DROP TEMPORARY TABLE temp_schedule;
+    
+    -- Return count of generated schedules
+    SELECT ROW_COUNT() as schedules_generated;
+END$$
+DELIMITER ;
+
+-- Procedure 2: Calculate Student GPA
+DELIMITER $$
+CREATE PROCEDURE CalculateStudentGPA(
+    IN p_student_id INT,
+    IN p_semester VARCHAR(20)
+)
+BEGIN
+    DECLARE v_total_points DECIMAL(10,2);
+    DECLARE v_total_credits INT;
+    DECLARE v_gpa DECIMAL(3,2);
+    
+    SELECT 
+        SUM(c.credits * 
+            CASE e.grade
+                WHEN 'A+' THEN 4.0
+                WHEN 'A' THEN 4.0
+                WHEN 'A-' THEN 3.7
+                WHEN 'B+' THEN 3.3
+                WHEN 'B' THEN 3.0
+                WHEN 'B-' THEN 2.7
+                WHEN 'C+' THEN 2.3
+                WHEN 'C' THEN 2.0
+                WHEN 'C-' THEN 1.7
+                WHEN 'D+' THEN 1.3
+                WHEN 'D' THEN 1.0
+                ELSE 0
+            END),
+        SUM(c.credits)
+    INTO v_total_points, v_total_credits
+    FROM enrollments e
+    JOIN courses c ON e.course_id = c.course_id
+    WHERE e.student_id = p_student_id
+    AND e.semester = p_semester
+    AND e.status = 'completed';
+    
+    IF v_total_credits > 0 THEN
+        SET v_gpa = v_total_points / v_total_credits;
+    ELSE
+        SET v_gpa = 0;
+    END IF;
+    
+    SELECT v_gpa as gpa, v_total_credits as total_credits;
+END$$
+DELIMITER ;
+
+-- =============================================
+-- INSERT SAMPLE DATA
+-- =============================================
+
+-- Insert Users
+INSERT INTO users (email, password_hash, first_name, last_name, role, phone, is_active) VALUES
+('john.doe@university.edu', '$2y$10$YourHashHere', 'John', 'Doe', 'student', '123-456-7890', TRUE),
+('jane.smith@university.edu', '$2y$10$YourHashHere', 'Jane', 'Smith', 'student', '123-456-7891', TRUE),
+('robert.johnson@university.edu', '$2y$10$YourHashHere', 'Robert', 'Johnson', 'lecturer', '123-456-7892', TRUE),
+('sarah.williams@university.edu', '$2y$10$YourHashHere', 'Sarah', 'Williams', 'lecturer', '123-456-7893', TRUE),
+('michael.brown@university.edu', '$2y$10$YourHashHere', 'Michael', 'Brown', 'staff', '123-456-7894', TRUE),
+('admin@university.edu', '$2y$10$YourHashHere', 'Admin', 'User', 'admin', '123-456-7895', TRUE);
+
+-- Insert Students
+INSERT INTO students (user_id, student_number, enrollment_date, program, current_year, semester) VALUES
+(1, 'STU001', '2023-09-01', 'Computer Science', 2, 1),
+(2, 'STU002', '2023-09-01', 'Mathematics', 2, 1);
+
+-- Insert Lecturers
+INSERT INTO lecturers (user_id, staff_number, hire_date, department, qualification, specialization) VALUES
+(3, 'LEC001', '2020-08-15', 'Computer Science', 'PhD Computer Science', 'Artificial Intelligence'),
+(4, 'LEC002', '2019-01-10', 'Mathematics', 'PhD Mathematics', 'Calculus');
+
+-- Insert Staff
+INSERT INTO staff (user_id, staff_number, hire_date, department, position) VALUES
+(5, 'STF001', '2021-03-20', 'Registrar', 'Academic Advisor');
+
+-- Insert Admins
+INSERT INTO admins (user_id, staff_number, access_level) VALUES
+(6, 'ADM001', 'super');
+
+-- Insert Rooms
+INSERT INTO rooms (room_number, building, floor, capacity, facilities, room_type, has_projector) VALUES
+('101', 'Main Building', 1, 50, '{"projector": true, "whiteboard": true}', 'lecture', TRUE),
+('102', 'Main Building', 1, 40, '{"projector": true, "whiteboard": true}', 'lecture', TRUE),
+('201', 'Science Block', 2, 60, '{"projector": true, "whiteboard": true, "lab_equipment": true}', 'lab', TRUE),
+('202', 'Science Block', 2, 30, '{"projector": true, "whiteboard": true}', 'seminar', TRUE);
+
+-- Insert Courses
+INSERT INTO courses (course_code, course_name, credits, department, semester, room_id, description) VALUES
+('CS101', 'Introduction to Programming', 3, 'Computer Science', 1, 1, 'Fundamentals of programming using Python'),
+('CS201', 'Data Structures', 4, 'Computer Science', 2, 2, 'Advanced data structures and algorithms'),
+('MATH101', 'Calculus I', 3, 'Mathematics', 1, 3, 'Introduction to differential calculus'),
+('MATH201', 'Linear Algebra', 3, 'Mathematics', 2, 4, 'Matrix theory and vector spaces');
+
+-- Assign Lecturers to Courses
+INSERT INTO course_lecturer (course_id, lecturer_id, is_primary, assigned_date) VALUES
+(1, 1, TRUE, '2024-01-01'),
+(2, 1, TRUE, '2024-01-01'),
+(3, 2, TRUE, '2024-01-01'),
+(4, 2, TRUE, '2024-01-01');
+
+-- Insert Lecturer Availability
+INSERT INTO lecturer_availability (lecturer_id, day_of_week, start_time, end_time, semester, academic_year) VALUES
+(1, 'Monday', '09:00:00', '12:00:00', 'Fall', '2024'),
+(1, 'Wednesday', '14:00:00', '17:00:00', 'Fall', '2024'),
+(2, 'Tuesday', '09:00:00', '12:00:00', 'Fall', '2024'),
+(2, 'Thursday', '14:00:00', '17:00:00', 'Fall', '2024');
+
+-- Insert Enrollments
+INSERT INTO enrollments (student_id, course_id, semester, academic_year, enrollment_date, status) VALUES
+(1, 1, 'Fall', '2024', '2024-01-15', 'enrolled'),
+(1, 2, 'Fall', '2024', '2024-01-15', 'enrolled'),
+(2, 3, 'Fall', '2024', '2024-01-15', 'enrolled'),
+(2, 4, 'Fall', '2024', '2024-01-15', 'enrolled');
+
+-- Insert Timetable
+INSERT INTO timetable (course_id, room_id, day_of_week, start_time, end_time, semester, academic_year) VALUES
+(1, 1, 'Monday', '10:00:00', '12:00:00', 'Fall', '2024'),
+(2, 2, 'Wednesday', '14:00:00', '16:00:00', 'Fall', '2024'),
+(3, 3, 'Tuesday', '09:00:00', '11:00:00', 'Fall', '2024'),
+(4, 4, 'Thursday', '14:00:00', '16:00:00', 'Fall', '2024');
+
+-- Insert Request Keywords
+INSERT INTO request_keywords (keyword_name, priority_level, description) VALUES
+('urgent', 'urgent', 'Immediate attention required'),
+('exam', 'urgent', 'Exam-related issues'),
+('schedule conflict', 'urgent', 'Timetable clashes'),
+('grade', 'medium', 'Grade-related inquiries'),
+('attendance', 'medium', 'Attendance issues'),
+('registration', 'non-urgent', 'Course registration questions'),
+('general', 'non-urgent', 'General inquiries');
+
+-- Insert Sample Requests
+INSERT INTO requests (student_id, request_type, title, description, priority, status) VALUES
+(1, 'timetable', 'Schedule Conflict', 'CS101 and MATH101 overlap on Monday', 'urgent', 'in_progress'),
+(2, 'result_recheck', 'Grade Review', 'Please review my MATH101 final exam', 'medium', 'pending');
+
+-- Link Requests to Keywords
+INSERT INTO request_keyword_mapping (request_id, keyword_id) VALUES
+(1, 3), -- schedule conflict
+(2, 4); -- grade
+
+-- Insert Payments
+INSERT INTO payments (student_id, amount, payment_date, due_date, status, payment_method, semester, academic_year) VALUES
+(1, 5000.00, '2024-01-10', '2024-02-15', 'paid', 'card', 'Fall', '2024'),
+(2, 5000.00, '2024-01-15', '2024-02-15', 'paid', 'bank_transfer', 'Fall', '2024');
+
+-- Insert Academic Sessions
+INSERT INTO academic_sessions (session_name, academic_year, start_date, end_date, is_current, registration_start, registration_end, exam_start, exam_end) VALUES
+('Fall Semester', '2024-2025', '2024-09-01', '2024-12-20', TRUE, '2024-08-01', '2024-08-30', '2024-12-10', '2024-12-20'),
+('Spring Semester', '2024-2025', '2025-01-15', '2025-05-15', FALSE, '2024-11-01', '2024-12-15', '2025-05-01', '2025-05-15');
+
+-- =============================================
+-- CREATE INDEXES FOR PERFORMANCE
+-- =============================================
+
+-- Additional indexes for query optimization
+CREATE INDEX idx_enrollments_grade ON enrollments(grade, status);
+CREATE INDEX idx_payments_status ON payments(status, due_date);
+CREATE INDEX idx_requests_created ON requests(created_at, status);
+CREATE INDEX idx_timetable_schedule ON timetable(day_of_week, start_time, end_time);
+CREATE INDEX idx_notifications_user_read ON notifications(user_id, is_read);
+CREATE INDEX idx_system_logs_action ON system_logs(action, created_at);
+
+-- =============================================
+-- CREATE USER ROLES AND PERMISSIONS
+-- =============================================
+
+-- Create application users with limited privileges
+CREATE USER IF NOT EXISTS 'uniflow_app'@'localhost' IDENTIFIED BY 'SecurePassword123!';
+CREATE USER IF NOT EXISTS 'uniflow_readonly'@'localhost' IDENTIFIED BY 'ReadOnly456!';
+
+-- Grant privileges to application user
+GRANT SELECT, INSERT, UPDATE, DELETE ON uniflow_db.* TO 'uniflow_app'@'localhost';
+GRANT EXECUTE ON PROCEDURE uniflow_db.GenerateTimetable TO 'uniflow_app'@'localhost';
+GRANT EXECUTE ON PROCEDURE uniflow_db.CalculateStudentGPA TO 'uniflow_app'@'localhost';
+
+-- Grant read-only access
+GRANT SELECT ON uniflow_db.* TO 'uniflow_readonly'@'localhost';
+
+FLUSH PRIVILEGES;
+
+-- =============================================
+-- DATABASE MAINTENANCE QUERIES
+-- =============================================
+
+-- Query 1: Check database size
+SELECT 
+    table_schema AS 'Database',
+    ROUND(SUM(data_length + index_length) / 1024 / 1024, 2) AS 'Size (MB)'
+FROM information_schema.tables
+WHERE table_schema = 'uniflow_db'
+GROUP BY table_schema;
+
+-- Query 2: Get table sizes
+SELECT 
+    table_name,
+    ROUND(((data_length + index_length) / 1024 / 1024), 2) AS 'Size (MB)'
+FROM information_schema.tables
+WHERE table_schema = 'uniflow_db'
+ORDER BY (data_length + index_length) DESC;
+
+-- Query 3: Check for unused indexes
+SELECT 
+    t.TABLE_NAME,
+    i.INDEX_NAME,
+    i.CARDINALITY,
+    t.TABLE_ROWS
+FROM information_schema.STATISTICS i
+JOIN information_schema.TABLES t ON i.TABLE_NAME = t.TABLE_NAME
+WHERE t.TABLE_SCHEMA = 'uniflow_db'
+AND i.CARDINALITY / t.TABLE_ROWS < 0.1;
+
+-- =============================================
+-- BACKUP AND RECOVERY SCRIPT
+-- =============================================
+
+/*
+-- Full database backup command:
+mysqldump -u root -p --databases uniflow_db --routines --triggers --events > uniflow_backup_$(date +%Y%m%d).sql
+
+-- Restore database:
+mysql -u root -p uniflow_db < uniflow_backup_20240101.sql
+
+-- Export specific tables:
+mysqldump -u root -p uniflow_db users students courses > uniflow_core_tables.sql
+*/
+-- 1. Get urgent requests with student details
+SELECT 
+    r.request_id,
+    r.title,
+    r.priority,
+    r.status,
+    CONCAT(u.first_name, ' ', u.last_name) AS student_name,
+    s.student_number,
+    r.created_at
+FROM requests r
+JOIN students s ON r.student_id = s.student_id
+JOIN users u ON s.user_id = u.user_id
+WHERE r.priority = 'urgent' 
+  AND r.status != 'completed'
+ORDER BY r.created_at;
+
+-- 2. Check room availability for a specific time
+SELECT 
+    r.room_number,
+    r.building,
+    r.capacity,
+    CASE 
+        WHEN t.schedule_id IS NULL THEN 'Available'
+        ELSE 'Occupied by ' || c.course_code
+    END AS status
+FROM rooms r
+LEFT JOIN timetable t ON r.room_id = t.room_id 
+    AND t.day_of_week = 'Monday' 
+    AND '10:00:00' BETWEEN t.start_time AND t.end_time
+LEFT JOIN courses c ON t.course_id = c.course_id
+WHERE r.status = 'available';
+
+-- 3. Calculate lecturer workload
+SELECT 
+    CONCAT(u.first_name, ' ', u.last_name) AS lecturer_name,
+    l.department,
+    COUNT(DISTINCT cl.course_id) AS total_courses,
+    COUNT(DISTINCT t.schedule_id) AS weekly_hours,
+    SUM(c.credits) AS total_credits
+FROM lecturers l
+JOIN users u ON l.user_id = u.user_id
+LEFT JOIN course_lecturer cl ON l.lecturer_id = cl.lecturer_id
+LEFT JOIN courses c ON cl.course_id = c.course_id
+LEFT JOIN timetable t ON c.course_id = t.course_id
+GROUP BY l.lecturer_id;
+
+-- 4. Student payment summary
+SELECT 
+    CONCAT(u.first_name, ' ', u.last_name) AS student_name,
+    s.student_number,
+    COUNT(p.payment_id) AS total_payments,
+    SUM(p.amount) AS total_paid,
+    MAX(p.payment_date) AS last_payment,
+    CASE 
+        WHEN SUM(CASE WHEN p.status = 'pending' THEN 1 ELSE 0 END) > 0 
+        THEN 'Has Pending'
+        ELSE 'Clear'
+    END AS payment_status
+FROM students s
+JOIN users u ON s.user_id = u.user_id
+LEFT JOIN payments p ON s.student_id = p.student_id
+GROUP BY s.student_id;
+
+-- 5. Course enrollment statistics
+SELECT 
+    c.course_code,
+    c.course_name,
+    c.department,
+    COUNT(e.enrollment_id) AS enrolled_students,
+    c.max_students,
+    (COUNT(e.enrollment_id) / c.max_students * 100) AS occupancy_rate
+FROM courses c
+LEFT JOIN enrollments e ON c.course_id = e.course_id
+    AND e.status = 'enrolled'
+GROUP BY c.course_id;
