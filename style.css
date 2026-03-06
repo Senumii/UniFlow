@@ -86,6 +86,13 @@ body {
     border-color: var(--secondary-blue);
 }
 
+.form-hint {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    color: #666;
+}
+
 .login-btn {
     width: 100%;
     padding: 12px;
@@ -286,8 +293,13 @@ tr:hover {
 .status-medium { background: var(--warning); color: var(--dark-gray); }
 .status-nonurgent { background: var(--success); color: white; }
 .status-pending { background: var(--warning); color: var(--dark-gray); }
+.status-in_review { background: var(--info); color: white; }
+.status-approved { background: var(--success); color: white; }
+.status-rejected { background: var(--danger); color: white; }
 .status-progress { background: var(--info); color: white; }
 .status-completed { background: var(--success); color: white; }
+.status-paid { background: var(--success); color: white; }
+.status-overdue { background: var(--danger); color: white; }
 
 /* Buttons */
 .btn {
@@ -316,6 +328,11 @@ tr:hover {
 .btn-warning {
     background: var(--warning);
     color: var(--dark-gray);
+}
+
+.btn-sm {
+    padding: 6px 12px;
+    font-size: 12px;
 }
 
 /* Modal */
@@ -470,8 +487,9 @@ tr:hover {
     margin: 0;
 }
 
-/* Button placed under the box */
+/* Button placed under the box (link) */
 .hero-login-btn{
+    display: inline-block;
     margin-top: 18px;
     padding: 12px 22px;
     background: var(--primary-blue);
@@ -480,13 +498,28 @@ tr:hover {
     border-radius: 10px;
     cursor: pointer;
     font-weight: 600;
+    text-decoration: none;
+    text-align: center;
     transition: background 0.3s;
     max-width: 260px;
 }
 
 .hero-login-btn:hover{
     background: var(--secondary-blue);
+    color: var(--white);
 }
+
+/* Profile page */
+.profile-section { margin-bottom: 24px; }
+.profile-section h3 { color: var(--primary-blue); margin-bottom: 8px; font-size: 16px; }
+.profile-section p { margin: 4px 0; color: var(--dark-gray); }
+.reply-list { margin-top: 12px; padding: 12px; background: var(--gray); border-radius: 8px; }
+.reply-item { padding: 10px 0; border-bottom: 1px solid #ddd; }
+.reply-item:last-child { border-bottom: none; }
+.reply-meta { font-size: 12px; color: #666; margin-top: 4px; }
+.availability-slot { padding: 8px 12px; background: var(--light-blue); border-radius: 6px; margin: 6px 0; display: inline-block; margin-right: 8px; }
+.modal-content .reply-list { max-height: 200px; overflow-y: auto; }
+.logo a { text-decoration: none; color: inherit; }
 
 /* Header login button should NOT be full width */
 .header .login-btn{
